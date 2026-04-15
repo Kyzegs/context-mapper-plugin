@@ -10,6 +10,7 @@ import com.intellij.psi.PsiManager
 import com.intellij.psi.util.PsiTreeUtil
 import com.kyzegs.core.BoundedContextGrouper
 import com.kyzegs.core.BoundedContextGroupingStrategy
+import com.kyzegs.core.CmlClassKindOverride
 import com.kyzegs.core.DddPathPrefixes
 import com.kyzegs.core.PathAndFqnFilters
 import com.kyzegs.core.PhpClassInfo
@@ -45,6 +46,8 @@ data class ContextMapGenerationChoices(
     val entityParentRootFqn: Map<String, String>,
     val inferRelationships: Boolean,
     val prefixNamingMode: PrefixNamingMode,
+    val kindOverride: Map<String, CmlClassKindOverride> = emptyMap(),
+    val namePrefix: Map<String, String> = emptyMap(),
 )
 
 internal object ContextMapScan {

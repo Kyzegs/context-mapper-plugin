@@ -6,6 +6,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.util.xmlb.XmlSerializerUtil
+import com.kyzegs.core.NameAndKindMappingRule
 import com.kyzegs.core.PrefixNamingMode
 
 @Service(Service.Level.APP)
@@ -36,6 +37,9 @@ class PhpContextMapperSettings : PersistentStateComponent<PhpContextMapperSettin
 
         @JvmField
         var excludeFqnRegex: String = ""
+
+        @JvmField
+        var nameAndKindMappings: MutableList<NameAndKindMappingRule> = mutableListOf()
     }
 
     private var state = State()
@@ -49,6 +53,9 @@ class PhpContextMapperSettings : PersistentStateComponent<PhpContextMapperSettin
     fun prefixNamingMode(): PrefixNamingMode =
         runCatching { PrefixNamingMode.valueOf(state.prefixNamingModeName) }
             .getOrDefault(PrefixNamingMode.NONE)
+
+    fun nameAndKindMappingRules(): List<NameAndKindMappingRule> =
+        state.nameAndKindMappings.map { it.copyRule() }
 
     companion object {
         fun getInstance(): PhpContextMapperSettings =

@@ -15,6 +15,7 @@ internal object PhpFieldEffectiveType {
     data class EffectiveType(
         val type: PhpType,
         val rawSignatures: List<String> = emptyList(),
+        val nullable: Boolean = false,
     )
 
     fun forCml(field: Field, project: Project): PhpType {
@@ -45,6 +46,7 @@ internal object PhpFieldEffectiveType {
         return EffectiveType(
             type = selected.type ?: merged,
             rawSignatures = collectRawSignatures(selected, project),
+            nullable = isNullableField(field, selected, project),
         )
     }
 
@@ -75,6 +77,37 @@ internal object PhpFieldEffectiveType {
             .map { it.trim() }
             .filterTo(out) { it.isNotEmpty() }
         return out.toList()
+    }
+
+    private fun isNullableField(field: Field, candidate: Candidate, project: Project): Boolean {
+        val beforeName = field.text.substringBefore("\$${field.name}", field.text.substringBefore(field.name))
+        if (beforeName.contains('?')) return true
+        return collectRawSignatures(candidate, project).any { hasTopLevelNull(it) || it.trimStart().startsWith("?") }
+    }
+
+    private fun hasTopLevelNull(raw: String): Boolean {
+        var depthAngle = 0
+        var depthParen = 0
+        var depthBracket = 0
+        var start = 0
+        fun partIsNull(end: Int): Boolean =
+            raw.substring(start, end).trim().trimStart('\\').equals("null", ignoreCase = true)
+
+        for (i in raw.indices) {
+            when (raw[i]) {
+                '<' -> depthAngle++
+                '>' -> depthAngle = (depthAngle - 1).coerceAtLeast(0)
+                '(' -> depthParen++
+                ')' -> depthParen = (depthParen - 1).coerceAtLeast(0)
+                '[' -> depthBracket++
+                ']' -> depthBracket = (depthBracket - 1).coerceAtLeast(0)
+                '|' -> if (depthAngle == 0 && depthParen == 0 && depthBracket == 0) {
+                    if (partIsNull(i)) return true
+                    start = i + 1
+                }
+            }
+        }
+        return partIsNull(raw.length)
     }
 
     /**

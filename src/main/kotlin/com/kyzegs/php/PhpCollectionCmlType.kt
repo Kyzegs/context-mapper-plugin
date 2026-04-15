@@ -51,7 +51,12 @@ internal object PhpCollectionCmlType {
         index: PhpIndex,
     ): Resolved {
         val signatures = collectSignatures(fieldType, project)
-        return resolveBest(signatures, index) ?: Resolved(CmlType.Named("mixed"))
+        val resolved = resolveBest(signatures, index) ?: Resolved(CmlType.Named("mixed"))
+        return if (fieldType.nullable) {
+            resolved.copy(type = CmlType.Nullable(resolved.type))
+        } else {
+            resolved
+        }
     }
 
     fun referencesExportedModel(
@@ -185,7 +190,11 @@ internal object PhpCollectionCmlType {
         val rendered = resolved.type.render()
         var score = rendered.length.coerceAtMost(80)
         if (rendered.contains("mixed")) score -= 40
-        if (resolved.type is CmlType.ListOf || resolved.type is CmlType.SetOf) score += 50
+        val type = when (val t = resolved.type) {
+            is CmlType.Nullable -> t.inner
+            else -> t
+        }
+        if (type is CmlType.ListOf || type is CmlType.SetOf) score += 50
         if (resolved.referencedFqns.isNotEmpty()) score += 30
         return score
     }
@@ -393,6 +402,7 @@ internal object PhpCollectionCmlType {
             "object" -> "object"
             "callable" -> "callable"
             "resource" -> "resource"
+            "datetime", "datetimeimmutable", "datetimeinterface" -> "DateTime"
             else -> null
         }
     }

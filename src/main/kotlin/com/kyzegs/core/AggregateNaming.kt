@@ -4,8 +4,12 @@ import com.kyzegs.cml.CmlIdentifier
 
 object AggregateNaming {
 
-    fun aggregateAndEntity(info: PhpClassInfo, mode: PrefixNamingMode): Pair<String, String> {
-        val short = CmlIdentifier.sanitize(info.simpleName)
+    fun aggregateAndEntity(
+        info: PhpClassInfo,
+        mode: PrefixNamingMode,
+        namePrefix: String = "",
+    ): Pair<String, String> {
+        val short = CmlIdentifier.sanitize("${namePrefix.trim()}${info.simpleName}")
         val pathStem = info.relativePathUnix.substringBeforeLast('.', info.relativePathUnix)
         val pathToken = CmlIdentifier.sanitize(pathStem.replace('/', '_'))
 
@@ -18,7 +22,7 @@ object AggregateNaming {
             PrefixNamingMode.PATH_FROM_SELECTION_ROOT -> "${pathToken}_" to "${pathToken}_"
         }
 
-        val aggregate = CmlIdentifier.sanitize("${aggPrefix}${short}Agg")
+        val aggregate = CmlIdentifier.sanitize("${aggPrefix}${short}")
         val entity = CmlIdentifier.sanitize("${entPrefix}$short")
         return aggregate to entity
     }

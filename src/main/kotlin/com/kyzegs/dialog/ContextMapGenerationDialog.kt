@@ -15,7 +15,10 @@ import com.intellij.util.ui.JBUI
 import com.kyzegs.MyMessageBundle
 import com.kyzegs.core.BoundedContextGrouper
 import com.kyzegs.core.BoundedContextGroupingStrategy
+import com.kyzegs.core.CmlClassKindOverride
 import com.kyzegs.core.DddPathPrefixes
+import com.kyzegs.core.NameAndKindMappingResolver
+import com.kyzegs.core.PhpClassInfo
 import com.kyzegs.core.PrefixNamingMode
 import com.kyzegs.php.ContextMapGenerationChoices
 import com.kyzegs.php.ScanParameters
@@ -74,6 +77,8 @@ class ContextMapGenerationDialog(
     data class DialogClassRow(
         val scanned: ScannedClassRow,
         var include: Boolean = true,
+        var kindOverride: CmlClassKindOverride = CmlClassKindOverride.AUTO,
+        var namePrefix: String = "",
         var isRoot: Boolean = false,
         var parentRootFqn: String = "",
     )
@@ -100,7 +105,22 @@ class ContextMapGenerationDialog(
 
     private fun populateClassRows(rows: List<ScannedClassRow>) {
         classRows.clear()
-        classRows.addAll(rows.map { DialogClassRow(it) })
+        val mappings = settings.nameAndKindMappingRules()
+        classRows.addAll(
+            rows.map { scanned ->
+                val info = PhpClassInfo(scanned.fqn, scanned.relativePathUnix)
+                val mapped = NameAndKindMappingResolver.resolve(info, mappings)
+                DialogClassRow(
+                    scanned = scanned,
+                    kindOverride = if (scanned.isEnum) CmlClassKindOverride.AUTO else mapped.kind,
+                    namePrefix = mapped.prefix,
+                ).apply {
+                    if (effectiveKind(this) == CmlClassKindOverride.VALUE_OBJECT) {
+                        isRoot = false
+                    }
+                }
+            },
+        )
         rebuildBoundedContextPanel()
         if (::tableModel.isInitialized) {
             tableModel.fireTableDataChanged()
@@ -335,22 +355,44 @@ class ContextMapGenerationDialog(
         table.columnModel.getColumn(1).preferredWidth = JBUI.scale(150)
         table.columnModel.getColumn(2).preferredWidth = JBUI.scale(150)
         table.columnModel.getColumn(3).preferredWidth = JBUI.scale(300)
-        table.columnModel.getColumn(4).preferredWidth = JBUI.scale(72)
-        table.columnModel.getColumn(5).preferredWidth = JBUI.scale(260)
-        table.columnModel.getColumn(5).cellEditor = ParentRootEditor()
+        table.columnModel.getColumn(4).preferredWidth = JBUI.scale(110)
+        table.columnModel.getColumn(5).preferredWidth = JBUI.scale(90)
+        table.columnModel.getColumn(6).preferredWidth = JBUI.scale(72)
+        table.columnModel.getColumn(7).preferredWidth = JBUI.scale(260)
+        table.columnModel.getColumn(4).cellEditor = DefaultCellEditor(
+            JComboBox(CmlClassKindOverride.entries.toTypedArray()),
+        )
+        table.columnModel.getColumn(7).cellEditor = ParentRootEditor()
         TableSpeedSearch.installOn(table) { value -> value?.toString().orEmpty() }
+    }
+
+    private fun effectiveKind(row: DialogClassRow): CmlClassKindOverride {
+        if (row.scanned.isEnum) return CmlClassKindOverride.AUTO
+        if (row.kindOverride != CmlClassKindOverride.AUTO) return row.kindOverride
+        val pathLower = row.scanned.relativePathUnix.replace('\\', '/').lowercase()
+        if (pathLower.contains("/valueobject/") || pathLower.contains("/valueobjects/") ||
+            pathLower.contains("valueobject\\")
+        ) {
+            return CmlClassKindOverride.VALUE_OBJECT
+        }
+        if (row.scanned.simpleName.endsWith("ValueObject", ignoreCase = true)) {
+            return CmlClassKindOverride.VALUE_OBJECT
+        }
+        return CmlClassKindOverride.ENTITY
     }
 
     private inner class ClassTableModel : AbstractTableModel() {
         override fun getRowCount(): Int = classRows.size
-        override fun getColumnCount(): Int = 6
+        override fun getColumnCount(): Int = 8
         override fun getColumnName(column: Int): String = when (column) {
             0 -> MyMessageBundle.message("dialog.col.include")
             1 -> MyMessageBundle.message("dialog.col.bc")
             2 -> MyMessageBundle.message("dialog.col.class")
             3 -> MyMessageBundle.message("dialog.col.fqn")
-            4 -> MyMessageBundle.message("dialog.col.root")
-            5 -> MyMessageBundle.message("dialog.col.parent")
+            4 -> MyMessageBundle.message("dialog.col.kind")
+            5 -> MyMessageBundle.message("dialog.col.prefix")
+            6 -> MyMessageBundle.message("dialog.col.root")
+            7 -> MyMessageBundle.message("dialog.col.parent")
             else -> ""
         }
 
@@ -361,8 +403,10 @@ class ContextMapGenerationDialog(
                 1 -> r.scanned.rawBoundedContextKey
                 2 -> r.scanned.simpleName
                 3 -> r.scanned.fqn
-                4 -> r.isRoot
-                5 -> parentColumnText(r)
+                4 -> if (r.scanned.isEnum) "enum" else r.kindOverride
+                5 -> r.namePrefix
+                6 -> r.isRoot
+                7 -> parentColumnText(r)
                 else -> null
             }
         }
@@ -372,22 +416,32 @@ class ContextMapGenerationDialog(
             when (columnIndex) {
                 0 -> r.include = aValue as Boolean
                 4 -> {
+                    r.kindOverride = aValue as? CmlClassKindOverride
+                        ?: CmlClassKindOverride.fromName(aValue?.toString())
+                    if (effectiveKind(r) == CmlClassKindOverride.VALUE_OBJECT) {
+                        r.isRoot = false
+                        r.parentRootFqn = ""
+                    }
+                }
+                5 -> r.namePrefix = aValue?.toString().orEmpty()
+                6 -> {
+                    if (effectiveKind(r) == CmlClassKindOverride.VALUE_OBJECT) return
                     r.isRoot = aValue as Boolean
                     if (r.isRoot) r.parentRootFqn = ""
                 }
-                5 -> {
+                7 -> {
                     if (!multipleRootsInBc(r.scanned.rawBoundedContextKey)) return
                     r.parentRootFqn = aValue?.toString() ?: ""
                 }
             }
             fireTableRowsUpdated(rowIndex, rowIndex)
-            if (columnIndex == 4) {
+            if (columnIndex == 4 || columnIndex == 6) {
                 fireTableDataChanged()
             }
         }
 
         override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
-            0, 4 -> java.lang.Boolean::class.java
+            0, 6 -> java.lang.Boolean::class.java
             else -> String::class.java
         }
 
@@ -401,14 +455,18 @@ class ContextMapGenerationDialog(
             if (r.scanned.isEnum) {
                 return when (columnIndex) {
                     0 -> true
-                    5 -> multipleRootsInBc(raw)
+                    5 -> true
+                    7 -> multipleRootsInBc(raw)
                     else -> false
                 }
             }
+            val isValueObject = effectiveKind(r) == CmlClassKindOverride.VALUE_OBJECT
             return when (columnIndex) {
                 0 -> true
                 4 -> true
-                5 -> !r.isRoot && multipleRootsInBc(raw)
+                5 -> true
+                6 -> !isValueObject
+                7 -> !r.isRoot && multipleRootsInBc(raw)
                 else -> false
             }
         }
@@ -538,6 +596,10 @@ class ContextMapGenerationDialog(
         val bcNames = bcNameField.mapValues { it.value.text }
         val classIn = classRows.associate { it.scanned.fqn to it.include }
         val roots = classRows.associate { it.scanned.fqn to it.isRoot }
+        val kindOverrides = classRows.associate { it.scanned.fqn to it.kindOverride }
+        val prefixes = classRows
+            .associate { it.scanned.fqn to it.namePrefix.trim() }
+            .filterValues { it.isNotEmpty() }
         val parents = classRows
             .filter { !it.isRoot && it.include }
             .associate { it.scanned.fqn to it.parentRootFqn.trim() }
@@ -550,6 +612,8 @@ class ContextMapGenerationDialog(
             entityParentRootFqn = parents,
             inferRelationships = inferCb.isSelected,
             prefixNamingMode = prefixCombo.selectedItem as PrefixNamingMode,
+            kindOverride = kindOverrides,
+            namePrefix = prefixes,
         )
     }
 

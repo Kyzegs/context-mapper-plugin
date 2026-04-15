@@ -28,7 +28,7 @@ internal object PhpReferenceCollector {
             addIfRelevant(resolved, out)
         }
 
-        for (field in phpClass.ownFields) {
+        for (field in PhpClassFieldCollector.ownAndTraitFields(phpClass)) {
             addFromEffectiveFieldType(PhpFieldEffectiveType.forCmlInfo(field, project), project, out)
         }
 

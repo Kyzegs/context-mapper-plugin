@@ -14,4 +14,8 @@ sealed interface CmlType {
     data class SetOf(val element: CmlType) : CmlType {
         override fun render(): String = "Set<${element.render()}>"
     }
+
+    data class Nullable(val inner: CmlType) : CmlType {
+        override fun render(): String = "${inner.render()}?"
+    }
 }

@@ -110,4 +110,36 @@ class CmlWriterTest {
         assertTrue(text.contains("- Set<Tag> tags"))
         assertTrue(!text.contains(" nullable"))
     }
+
+    @Test
+    fun renderNullableFieldWithQuestionMarkSuffix() {
+        val doc = CmlDocument(
+            boundedContexts = listOf(
+                CmlBoundedContext(
+                    name = "Orders",
+                    aggregates = listOf(
+                        CmlAggregate(
+                            name = "OrderAgg",
+                            entities = listOf(
+                                CmlEntity(
+                                    name = "Order",
+                                    aggregateRoot = true,
+                                    domainKind = CmlDomainKind.ENTITY,
+                                    fields = listOf(
+                                        CmlFieldLine(
+                                            type = CmlType.Nullable(CmlType.Named("string")),
+                                            name = "name",
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            relationships = emptyList(),
+        )
+        val text = CmlWriter.render(doc)
+        assertTrue(text.contains("string? name"))
+    }
 }

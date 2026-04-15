@@ -12,6 +12,7 @@ import com.kyzegs.cml.CmlRelationship
 import com.kyzegs.cml.CmlWriter
 import com.kyzegs.core.AggregateNaming
 import com.kyzegs.core.BoundedContextGrouper
+import com.kyzegs.core.CmlClassKindOverride
 import com.kyzegs.core.PhpClassInfo
 import com.kyzegs.core.PrefixNamingMode
 import com.kyzegs.settings.PhpContextMapperSettings
@@ -84,21 +85,73 @@ internal object ContextMapCmlBuilder {
         }
 
         val displayBcs = fqnToDisplayBc.values.distinct().sorted()
+
+        val fqnToEntityName = HashMap<String, String>()
+        for (dBc in displayBcs) {
+            val fqnsInBc = exportFqns.filter { fqnToDisplayBc[it] == dBc }
+            val rootsInBc = fqnsInBc.filter { fqn ->
+                isAggregateRootCandidate(fqn, collected, fqnToRelative, choices)
+            }.sorted()
+            val singleRootMode = rootsInBc.size == 1
+
+            for (rootFqn in rootsInBc) {
+                if (collected[rootFqn] == null) continue
+                val memberFqns = linkedSetOf<String>()
+                memberFqns.add(rootFqn)
+                for (f in fqnsInBc) {
+                    if (f == rootFqn) continue
+                    if (isAggregateRootCandidate(f, collected, fqnToRelative, choices)) continue
+                    val belongs = when {
+                        singleRootMode -> true
+                        else -> choices.entityParentRootFqn[f] == rootFqn
+                    }
+                    if (belongs) {
+                        memberFqns.add(f)
+                    }
+                }
+
+                val usedNames = mutableSetOf<String>()
+                for (fqn in memberFqns) {
+                    val info = PhpClassInfo(fqn, fqnToRelative[fqn] ?: "")
+                    val chosen = AggregateNaming.aggregateAndEntity(
+                        info,
+                        choices.prefixNamingMode,
+                        choices.namePrefix[fqn].orEmpty(),
+                    ).second
+                    var candidate = CmlIdentifier.sanitize(chosen)
+                    var i = 2
+                    while (!usedNames.add(candidate)) {
+                        candidate = "${CmlIdentifier.sanitize(chosen)}_$i"
+                        i++
+                    }
+                    fqnToEntityName[fqn] = candidate
+                }
+            }
+        }
+
         val aggregatesByBc = LinkedHashMap<String, MutableList<CmlAggregate>>()
 
         for (dBc in displayBcs) {
             val fqnsInBc = exportFqns.filter { fqnToDisplayBc[it] == dBc }
-            val rootsInBc = fqnsInBc.filter { choices.aggregateRoot[it] == true }.sorted()
+            val rootsInBc = fqnsInBc.filter { fqn ->
+                isAggregateRootCandidate(fqn, collected, fqnToRelative, choices)
+            }.sorted()
             val list = aggregatesByBc.getOrPut(dBc) { mutableListOf() }
             val usedAggNames = mutableSetOf<String>()
             val singleRootMode = rootsInBc.size == 1
 
             for (rootFqn in rootsInBc) {
-                val rootPhp = collected[rootFqn] ?: continue
-                var aggName = CmlIdentifier.sanitize(rootPhp.name)
+                if (collected[rootFqn] == null) continue
+                val rootInfo = PhpClassInfo(rootFqn, fqnToRelative[rootFqn].orEmpty())
+                val baseAggName = AggregateNaming.aggregateAndEntity(
+                    rootInfo,
+                    choices.prefixNamingMode,
+                    choices.namePrefix[rootFqn].orEmpty(),
+                ).first
+                var aggName = baseAggName
                 var suffix = 2
                 while (!usedAggNames.add(aggName)) {
-                    aggName = "${CmlIdentifier.sanitize(rootPhp.name)}_$suffix"
+                    aggName = "${baseAggName}_$suffix"
                     suffix++
                 }
 
@@ -106,7 +159,7 @@ internal object ContextMapCmlBuilder {
                 memberFqns.add(rootFqn)
                 for (f in fqnsInBc) {
                     if (f == rootFqn) continue
-                    if (choices.aggregateRoot[f] == true) continue
+                    if (isAggregateRootCandidate(f, collected, fqnToRelative, choices)) continue
                     val belongs = when {
                         singleRootMode -> true
                         else -> choices.entityParentRootFqn[f] == rootFqn
@@ -121,9 +174,10 @@ internal object ContextMapCmlBuilder {
                     rootFqn = rootFqn,
                     collected = collected,
                     fqnToRelative = fqnToRelative,
-                    prefixMode = choices.prefixNamingMode,
+                    choices = choices,
                     project = project,
                     exportFqns = exportFqns,
+                    fqnToEntityName = fqnToEntityName,
                 )
                 if (entities.isNotEmpty()) {
                     list.add(CmlAggregate(name = aggName, entities = entities))
@@ -163,31 +217,18 @@ internal object ContextMapCmlBuilder {
         rootFqn: String,
         collected: Map<String, PhpClass>,
         fqnToRelative: Map<String, String>,
-        prefixMode: PrefixNamingMode,
+        choices: ContextMapGenerationChoices,
         project: com.intellij.openapi.project.Project,
         exportFqns: Set<String>,
+        fqnToEntityName: Map<String, String>,
     ): List<CmlEntity> {
-        val usedNames = mutableSetOf<String>()
-        fun allocName(fqn: String, php: PhpClass): String {
-            val info = PhpClassInfo(fqn, fqnToRelative[fqn] ?: "")
-            val chosen = AggregateNaming.aggregateAndEntity(info, prefixMode).second
-            var candidate = CmlIdentifier.sanitize(chosen)
-            var i = 2
-            while (!usedNames.add(candidate)) {
-                candidate = "${CmlIdentifier.sanitize(chosen)}_$i"
-                i++
-            }
-            return candidate
-        }
-
-        val names = memberFqns.associateWith { fqn -> allocName(fqn, collected[fqn]!!) }
         /** Superclass FQN (normalized) → CML entity name; only types in this aggregate get an `extends @` target. */
-        val extendsTargetBySuperFqn = memberFqns.associate { fq -> canonicalPhpFqn(fq) to names[fq]!! }
+        val extendsTargetBySuperFqn = memberFqns.associate { fq -> canonicalPhpFqn(fq) to fqnToEntityName[fq]!! }
 
         val out = mutableListOf<CmlEntity>()
         for (f in memberFqns.sorted()) {
             val php = collected[f] ?: continue
-            val displayName = names[f] ?: continue
+            val displayName = fqnToEntityName[f] ?: continue
             val relative = fqnToRelative[f] ?: ""
 
             if (php.isEnum) {
@@ -202,10 +243,10 @@ internal object ContextMapCmlBuilder {
                 continue
             }
 
-            val rawKind = PhpCmlModelExtractor.domainKind(php, relative)
+            val rawKind = selectedDomainKind(f, php, relative, choices)
             val kind = if (f == rootFqn) CmlDomainKind.ENTITY else rawKind
 
-            val fields = PhpCmlModelExtractor.fieldsForClass(php, project, exportFqns)
+            val fields = PhpCmlModelExtractor.fieldsForClass(php, project, exportFqns, fqnToEntityName)
             val isRoot = f == rootFqn
 
             if (kind == CmlDomainKind.VALUE_OBJECT) {
@@ -246,6 +287,35 @@ internal object ContextMapCmlBuilder {
     }
 
     private fun canonicalPhpFqn(fq: String): String = fq.trimStart('\\')
+
+    private fun selectedDomainKind(
+        fqn: String,
+        php: PhpClass?,
+        relativePath: String,
+        choices: ContextMapGenerationChoices,
+    ): CmlDomainKind {
+        if (php == null) return CmlDomainKind.ENTITY
+        if (php.isEnum) return CmlDomainKind.ENUM
+        return when (choices.kindOverride[fqn] ?: CmlClassKindOverride.AUTO) {
+            CmlClassKindOverride.ENTITY -> CmlDomainKind.ENTITY
+            CmlClassKindOverride.VALUE_OBJECT -> CmlDomainKind.VALUE_OBJECT
+            CmlClassKindOverride.AUTO -> PhpCmlModelExtractor.domainKind(php, relativePath)
+        }
+    }
+
+    private fun isAggregateRootCandidate(
+        fqn: String,
+        collected: Map<String, PhpClass>,
+        fqnToRelative: Map<String, String>,
+        choices: ContextMapGenerationChoices,
+    ): Boolean =
+        choices.aggregateRoot[fqn] == true &&
+            selectedDomainKind(
+                fqn = fqn,
+                php = collected[fqn],
+                relativePath = fqnToRelative[fqn].orEmpty(),
+                choices = choices,
+            ) == CmlDomainKind.ENTITY
 
     /** Supertypes that are framework markers, not aggregate-local domain inheritance. */
     private fun isFrameworkInheritanceSuper(sup: PhpClass): Boolean {

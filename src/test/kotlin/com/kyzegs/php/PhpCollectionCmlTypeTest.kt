@@ -59,6 +59,13 @@ class PhpCollectionCmlTypeTest {
     }
 
     @Test
+    fun mapsPhpDateTimeClassesToCmlDateTime() {
+        assertCmlType("DateTime", "\\DateTimeImmutable")
+        assertCmlType("DateTime", "DateTime")
+        assertCmlType("DateTime", "\\DateTimeInterface")
+    }
+
+    @Test
     fun extractTopLevelGenericArgsRespectsNestedAngles() {
         val inner = "int, ArrayCollection<string, \\App\\Foo>"
         val args = PhpCollectionCmlType.extractTopLevelGenericArgs(inner)

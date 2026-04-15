@@ -33,28 +33,47 @@ internal object PhpCmlModelExtractor {
         return cases.map { it.name }.distinct()
     }
 
-    /**
-     * [exportFqns] used to decide whether a class-typed reference uses `- Type` prefix.
-     */
-    fun fieldsForClass(php: PhpClass, project: Project, exportFqns: Set<String>): List<CmlFieldLine> {
+    fun fieldsForClass(
+        php: PhpClass,
+        project: Project,
+        exportFqns: Set<String>,
+        fqnToEntityName: Map<String, String> = emptyMap(),
+    ): List<CmlFieldLine> {
         val out = mutableListOf<CmlFieldLine>()
         val index = PhpIndex.getInstance(project)
-        for (field in php.ownFields) {
+        for (field in PhpClassFieldCollector.ownAndTraitFields(php)) {
             if (field.isConstant) continue
             if (field.name.startsWith('$')) continue
             val type = PhpFieldEffectiveType.forCmlInfo(field, project)
             val resolved = PhpCollectionCmlType.resolveForCml(type, project, index)
             val ref = PhpCollectionCmlType.referencesExportedModel(type, project, index, exportFqns)
+            var cmlType = resolved.type
+            val mappedName = resolved.referencedFqns.firstNotNullOfOrNull {
+                fqnToEntityName[it] ?: fqnToEntityName["\\$it"]
+            }
+            if (mappedName != null) {
+                cmlType = mapCmlTypeName(cmlType, mappedName)
+            }
+
             val name = escapeKeywordIfNeeded(field.name)
             out.add(
                 CmlFieldLine(
-                    type = resolved.type,
+                    type = cmlType,
                     name = name,
                     reference = ref,
                 ),
             )
         }
         return out
+    }
+
+    private fun mapCmlTypeName(type: com.kyzegs.cml.CmlType, newName: String): com.kyzegs.cml.CmlType {
+        return when (type) {
+            is com.kyzegs.cml.CmlType.Named -> com.kyzegs.cml.CmlType.Named(newName)
+            is com.kyzegs.cml.CmlType.ListOf -> com.kyzegs.cml.CmlType.ListOf(mapCmlTypeName(type.element, newName))
+            is com.kyzegs.cml.CmlType.SetOf -> com.kyzegs.cml.CmlType.SetOf(mapCmlTypeName(type.element, newName))
+            is com.kyzegs.cml.CmlType.Nullable -> com.kyzegs.cml.CmlType.Nullable(mapCmlTypeName(type.inner, newName))
+        }
     }
 
     private fun escapeKeywordIfNeeded(name: String): String = when (name) {

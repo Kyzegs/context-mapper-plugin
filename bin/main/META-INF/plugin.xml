@@ -1,0 +1,45 @@
+<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin>
+    <id>com.kyzegs.php-context-mapper</id>
+
+    <name>PHP Context Mapper</name>
+
+    <vendor url="https://github.com/kyzegs/php-context-mapper">kyzegs</vendor>
+
+    <description><![CDATA[
+        Generate <a href="https://contextmapper.org/">Context Mapper</a> CML from PHP classes under a selected folder.<br><br>
+        Right-click a directory in the Project view, choose <b>Generate Context Map (CML)</b>. A dialog lists scanned classes:
+        pick bounded contexts, <b>aggregate roots</b>, and parent root for each entity, adjust DDD path prefixes and grouping, then generate and save the CML.<br><br>
+        Under <b>Settings → Tools → PHP Context Mapper</b>, configure path/FQN filters and defaults for relationship inference and entity naming.<br><br>
+        <em>Generated models are heuristic; refine them in Context Mapper or your DDD workshops.</em>
+        ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.jetbrains.php</depends>
+
+    <resource-bundle>messages.MyMessageBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+                serviceImplementation="com.kyzegs.settings.PhpContextMapperSettings"/>
+        <projectService
+                serviceImplementation="com.kyzegs.generation.ContextMapGenerationService"/>
+        <notificationGroup id="PHP Context Mapper"
+                           displayType="BALLOON"/>
+        <applicationConfigurable
+                parentId="tools"
+                provider="com.kyzegs.settings.PhpContextMapperConfigurableProvider"
+                id="com.kyzegs.phpContextMapper"
+                key="settings.display.name"
+                bundle="messages.MyMessageBundle"/>
+    </extensions>
+
+    <actions>
+        <action id="com.kyzegs.GenerateContextMapAction"
+                class="com.kyzegs.action.GenerateContextMapAction"
+                icon="AllIcons.FileTypes.Text">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+
+</idea-plugin>
