@@ -199,11 +199,6 @@ class ContextMapGenerationService(private val project: Project) {
                 CmlDiagramGenerationService.getInstance(project).generatePlantUml(listOf(file))
             },
         )
-        notification.addAction(
-            NotificationAction.createSimpleExpiring(MyMessageBundle.message("notification.action.generate.puml.svg")) {
-                CmlDiagramGenerationService.getInstance(project).generatePlantUml(listOf(file), renderSvg = true)
-            },
-        )
         notification.notify(project)
     }
 

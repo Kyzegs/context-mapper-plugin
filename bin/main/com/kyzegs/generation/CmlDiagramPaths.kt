@@ -32,22 +32,6 @@ object CmlDiagramPaths {
         }
     }
 
-    fun svgOutputPath(pumlPath: Path, blockIndex: Int, blockCount: Int): Path {
-        require(blockIndex >= 0) { "blockIndex must be zero or greater" }
-        require(blockCount > 0) { "blockCount must be greater than zero" }
-        val fileName = pumlPath.fileName.toString()
-        val baseName = fileName.substringBeforeLast('.', fileName)
-        val svgName = if (blockCount == 1 || blockIndex == 0) {
-            "$baseName.svg"
-        } else {
-            "${baseName}_${blockIndex + 1}.svg"
-        }
-        return pumlPath.resolveSibling(svgName)
-    }
-
     fun isCmlFileName(name: String): Boolean =
         name.endsWith(".cml", ignoreCase = true)
-
-    fun isPlantUmlFileName(name: String): Boolean =
-        name.endsWith(".puml", ignoreCase = true) || name.endsWith(".plantuml", ignoreCase = true)
 }

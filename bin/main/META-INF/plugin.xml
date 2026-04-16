@@ -16,6 +16,7 @@
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.jetbrains.php</depends>
+    <depends>PlantUML integration</depends>
 
     <resource-bundle>messages.MyMessageBundle</resource-bundle>
 
@@ -31,11 +32,6 @@
                   implementationClass="com.kyzegs.file.CmlFileType"
                   fieldName="INSTANCE"
                   extensions="cml"/>
-        <fileType name="PlantUML"
-                  language="PlantUML"
-                  implementationClass="com.kyzegs.file.PlantUmlFileType"
-                  fieldName="INSTANCE"
-                  extensions="puml;plantuml"/>
         <notificationGroup id="PHP Context Mapper"
                            displayType="BALLOON"/>
         <applicationConfigurable
@@ -52,26 +48,8 @@
                 icon="AllIcons.FileTypes.Text">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </action>
-        <action id="com.kyzegs.PreviewSvgAction"
-                class="com.kyzegs.action.PreviewSvgAction"
-                icon="AllIcons.Actions.Preview">
-            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
-        </action>
         <action id="com.kyzegs.GeneratePlantUmlAction"
                 class="com.kyzegs.action.GeneratePlantUmlAction"
-                icon="AllIcons.FileTypes.Text">
-            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
-        </action>
-        <action id="com.kyzegs.GeneratePlantUmlAndSvgAction"
-                class="com.kyzegs.action.GeneratePlantUmlAndSvgAction"
-                icon="AllIcons.FileTypes.Text">
-            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
-            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
-        </action>
-        <action id="com.kyzegs.GenerateSvgFromPlantUmlAction"
-                class="com.kyzegs.action.GenerateSvgFromPlantUmlAction"
                 icon="AllIcons.FileTypes.Text">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="EditorPopupMenu" anchor="last"/>

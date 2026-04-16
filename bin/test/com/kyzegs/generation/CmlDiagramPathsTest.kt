@@ -49,12 +49,4 @@ class CmlDiagramPathsTest {
         )
     }
 
-    @Test
-    fun svgOutputPathSuffixesAdditionalBlocks() {
-        val puml = createTempDirectory("svg-name").resolve("diagram.puml")
-
-        assertEquals(puml.resolveSibling("diagram.svg"), CmlDiagramPaths.svgOutputPath(puml, 0, 1))
-        assertEquals(puml.resolveSibling("diagram.svg"), CmlDiagramPaths.svgOutputPath(puml, 0, 2))
-        assertEquals(puml.resolveSibling("diagram_2.svg"), CmlDiagramPaths.svgOutputPath(puml, 1, 2))
-    }
 }

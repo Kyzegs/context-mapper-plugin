@@ -27,9 +27,9 @@ dependencies {
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
 
         bundledPlugin("com.jetbrains.php")
+        plugin("PlantUML integration:7.14.0-IJ2023.2")
     }
     implementation("org.contextmapper:context-mapper-dsl:6.12.0")
-    implementation("net.sourceforge.plantuml:plantuml-lgpl:1.2026.2")
     testImplementation(kotlin("test"))
 }
 

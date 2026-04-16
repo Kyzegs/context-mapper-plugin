@@ -9,9 +9,6 @@ internal object DiagramActionFiles {
     fun cmlFiles(e: AnActionEvent): List<VirtualFile> =
         selectedFiles(e).filter { !it.isDirectory && CmlDiagramPaths.isCmlFileName(it.name) }
 
-    fun plantUmlFiles(e: AnActionEvent): List<VirtualFile> =
-        selectedFiles(e).filter { !it.isDirectory && CmlDiagramPaths.isPlantUmlFileName(it.name) }
-
     private fun selectedFiles(e: AnActionEvent): List<VirtualFile> {
         val array = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY)?.toList().orEmpty()
         if (array.isNotEmpty()) return array
