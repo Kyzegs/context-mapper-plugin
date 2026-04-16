@@ -37,8 +37,10 @@ object CmlWriter {
         when (ent.domainKind) {
             CmlDomainKind.ENUM -> {
                 append(indent).append("enum ").append(ent.name).appendLine(" {")
-                for (v in ent.enumValues) {
-                    append(indent).append("    ").append(v).appendLine(",")
+                for ((index, v) in ent.enumValues.withIndex()) {
+                    append(indent).append("    ").append(v)
+                    if (index < ent.enumValues.lastIndex) append(",")
+                    appendLine()
                 }
                 append(indent).appendLine("}")
                 appendLine()
@@ -70,13 +72,28 @@ object CmlWriter {
 
     private fun appendFields(sb: StringBuilder, fields: List<CmlFieldLine>, fieldIndent: String) {
         for (f in fields) {
+            val fieldName = CmlIdentifier.escapeMemberName(f.name)
+            if (fieldName.isEmpty()) continue
+            val suffix = if (f.type.isNullableDeclaration()) " nullable" else ""
             if (f.reference) {
-                sb.append(fieldIndent).append("- ").append(f.typeDisplay).append(' ').append(f.name).appendLine()
+                sb.append(fieldIndent).append("- ").append(f.type.renderDeclarationType()).append(' ').append(fieldName)
+                    .appendLine(suffix)
             } else {
-                sb.append(fieldIndent).append(f.typeDisplay).append(' ').append(f.name).appendLine()
+                sb.append(fieldIndent).append(f.type.renderDeclarationType()).append(' ').append(fieldName).appendLine(suffix)
             }
         }
     }
+
+    private fun CmlType.isNullableDeclaration(): Boolean =
+        this is CmlType.Nullable
+
+    private fun CmlType.renderDeclarationType(): String =
+        when (this) {
+            is CmlType.Named -> render()
+            is CmlType.ListOf -> "List<${element.renderDeclarationType()}>"
+            is CmlType.SetOf -> "Set<${element.renderDeclarationType()}>"
+            is CmlType.Nullable -> inner.renderDeclarationType()
+        }
 
     fun renderContextMap(
         boundedContextNames: List<String>,

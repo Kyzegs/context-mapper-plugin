@@ -112,7 +112,7 @@ class CmlWriterTest {
     }
 
     @Test
-    fun renderNullableFieldWithQuestionMarkSuffix() {
+    fun renderNullableFieldWithCmlNullableModifier() {
         val doc = CmlDocument(
             boundedContexts = listOf(
                 CmlBoundedContext(
@@ -140,6 +140,80 @@ class CmlWriterTest {
             relationships = emptyList(),
         )
         val text = CmlWriter.render(doc)
-        assertTrue(text.contains("string? name"))
+        assertTrue(text.contains("string name nullable"))
+    }
+
+    @Test
+    fun skipsBlankFieldNames() {
+        val doc = CmlDocument(
+            boundedContexts = listOf(
+                CmlBoundedContext(
+                    name = "Orders",
+                    aggregates = listOf(
+                        CmlAggregate(
+                            name = "OrderAgg",
+                            entities = listOf(
+                                CmlEntity(
+                                    name = "Order",
+                                    aggregateRoot = true,
+                                    domainKind = CmlDomainKind.ENTITY,
+                                    fields = listOf(
+                                        CmlFieldLine(
+                                            type = CmlType.Named("Customer"),
+                                            name = "",
+                                            reference = true,
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            relationships = emptyList(),
+        )
+
+        val text = CmlWriter.render(doc)
+
+        assertTrue(!text.contains("- Customer"))
+    }
+
+    @Test
+    fun escapesCmlKeywordFieldNames() {
+        val doc = CmlDocument(
+            boundedContexts = listOf(
+                CmlBoundedContext(
+                    name = "Orders",
+                    aggregates = listOf(
+                        CmlAggregate(
+                            name = "OrderAgg",
+                            entities = listOf(
+                                CmlEntity(
+                                    name = "Order",
+                                    aggregateRoot = true,
+                                    domainKind = CmlDomainKind.ENTITY,
+                                    fields = listOf(
+                                        CmlFieldLine(
+                                            type = CmlType.Named("String"),
+                                            name = "description",
+                                        ),
+                                        CmlFieldLine(
+                                            type = CmlType.Named("String"),
+                                            name = "type",
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            relationships = emptyList(),
+        )
+
+        val text = CmlWriter.render(doc)
+
+        assertTrue(text.contains("String ^description"))
+        assertTrue(text.contains("String ^type"))
     }
 }

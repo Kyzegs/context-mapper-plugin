@@ -554,6 +554,9 @@ class ContextMapGenerationDialog(
     }
 
     override fun doOKAction() {
+        if (::table.isInitialized && table.isEditing) {
+            table.cellEditor?.stopCellEditing()
+        }
         scanParameters = readScanParametersFromUi()
         if (doValidate() != null) return
         resultChoices = collectChoices()

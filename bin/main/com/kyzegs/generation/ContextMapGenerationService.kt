@@ -1,6 +1,7 @@
 package com.kyzegs.generation
 
 import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
@@ -19,6 +20,7 @@ import com.intellij.util.PlatformUtils
 import com.kyzegs.MyMessageBundle
 import com.kyzegs.core.BoundedContextGroupingStrategy
 import com.kyzegs.dialog.ContextMapGenerationDialog
+import com.kyzegs.php.ContextMapGenerationChoices
 import com.kyzegs.php.ContextMapCmlBuilder
 import com.kyzegs.php.ContextMapScan
 import com.kyzegs.php.ScanParameters
@@ -81,9 +83,10 @@ class ContextMapGenerationService(private val project: Project) {
             scannedRows,
             initialScan,
             settings,
-        ) { params ->
-            scanRows(roots, settings, params, ProgressManager.getInstance().progressIndicator)
-        }
+            onRescan = { params ->
+                scanRows(roots, settings, params, ProgressManager.getInstance().progressIndicator)
+            },
+        )
         if (!dialog.showAndGet()) return
 
         val choices = dialog.resultChoices ?: return
@@ -139,7 +142,7 @@ class ContextMapGenerationService(private val project: Project) {
         roots: List<VirtualFile>,
         settings: PhpContextMapperSettings,
         scanParameters: ScanParameters,
-        choices: com.kyzegs.php.ContextMapGenerationChoices,
+        choices: ContextMapGenerationChoices,
         indicator: ProgressIndicator?,
     ): String {
         var action = ReadAction.nonBlocking<String> {
@@ -178,10 +181,30 @@ class ContextMapGenerationService(private val project: Project) {
         val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(ioFile)
         if (vf != null) {
             FileEditorManager.getInstance(project).openFile(vf, true)
-            notify(MyMessageBundle.message("notification.generation.saved", ioFile.name), NotificationType.INFORMATION)
+            notifyGeneratedCml(vf, ioFile.name)
         } else {
             notify(MyMessageBundle.message("notification.generation.saved.no.open", ioFile.name), NotificationType.WARNING)
         }
+    }
+
+    private fun notifyGeneratedCml(file: VirtualFile, fileName: String) {
+        val notification = NotificationGroupManager.getInstance()
+            .getNotificationGroup(NOTIFICATION_GROUP_ID)
+            .createNotification(
+                MyMessageBundle.message("notification.generation.saved", fileName),
+                NotificationType.INFORMATION,
+            )
+        notification.addAction(
+            NotificationAction.createSimpleExpiring(MyMessageBundle.message("notification.action.generate.puml")) {
+                CmlDiagramGenerationService.getInstance(project).generatePlantUml(listOf(file))
+            },
+        )
+        notification.addAction(
+            NotificationAction.createSimpleExpiring(MyMessageBundle.message("notification.action.generate.puml.svg")) {
+                CmlDiagramGenerationService.getInstance(project).generatePlantUml(listOf(file), renderSvg = true)
+            },
+        )
+        notification.notify(project)
     }
 
     private fun notify(content: String, type: NotificationType) {

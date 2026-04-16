@@ -28,6 +28,8 @@ dependencies {
 
         bundledPlugin("com.jetbrains.php")
     }
+    implementation("org.contextmapper:context-mapper-dsl:6.12.0")
+    implementation("net.sourceforge.plantuml:plantuml-lgpl:1.2026.2")
     testImplementation(kotlin("test"))
 }
 

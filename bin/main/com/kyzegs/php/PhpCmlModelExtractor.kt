@@ -7,6 +7,7 @@ import com.jetbrains.php.lang.psi.elements.PhpClass
 import com.jetbrains.php.lang.psi.elements.PhpEnumCase
 import com.kyzegs.cml.CmlDomainKind
 import com.kyzegs.cml.CmlFieldLine
+import com.kyzegs.cml.CmlIdentifier
 
 /**
  * Derives CML-oriented field lists and classification from PHP PSI (best-effort; refine in workshops).
@@ -43,7 +44,9 @@ internal object PhpCmlModelExtractor {
         val index = PhpIndex.getInstance(project)
         for (field in PhpClassFieldCollector.ownAndTraitFields(php)) {
             if (field.isConstant) continue
-            if (field.name.startsWith('$')) continue
+            val rawName = field.name.trim()
+            if (rawName.isBlank()) continue
+            if (rawName.startsWith('$')) continue
             val type = PhpFieldEffectiveType.forCmlInfo(field, project)
             val resolved = PhpCollectionCmlType.resolveForCml(type, project, index)
             val ref = PhpCollectionCmlType.referencesExportedModel(type, project, index, exportFqns)
@@ -55,11 +58,10 @@ internal object PhpCmlModelExtractor {
                 cmlType = mapCmlTypeName(cmlType, mappedName)
             }
 
-            val name = escapeKeywordIfNeeded(field.name)
             out.add(
                 CmlFieldLine(
                     type = cmlType,
-                    name = name,
+                    name = CmlIdentifier.escapeMemberName(rawName),
                     reference = ref,
                 ),
             )
@@ -76,8 +78,4 @@ internal object PhpCmlModelExtractor {
         }
     }
 
-    private fun escapeKeywordIfNeeded(name: String): String = when (name) {
-        "type" -> "^type"
-        else -> name
-    }
 }
