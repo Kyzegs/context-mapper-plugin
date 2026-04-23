@@ -80,6 +80,7 @@ class ContextMapGenerationService(private val project: Project) {
     ) {
         val dialog = ContextMapGenerationDialog(
             project,
+            roots,
             scannedRows,
             initialScan,
             settings,

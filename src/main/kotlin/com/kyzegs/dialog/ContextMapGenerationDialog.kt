@@ -1,6 +1,8 @@
 package com.kyzegs.dialog
 
 import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
@@ -8,6 +10,8 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.openapi.vfs.VfsUtil
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.TableSpeedSearch
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.table.JBTable
@@ -46,6 +50,7 @@ import javax.swing.table.AbstractTableModel
 
 class ContextMapGenerationDialog(
     private val project: Project,
+    private val selectionRoots: List<VirtualFile>,
     initialRows: List<ScannedClassRow>,
     initialParams: ScanParameters,
     private val settings: PhpContextMapperSettings,
@@ -264,7 +269,7 @@ class ContextMapGenerationDialog(
 
         addTop(
             MyMessageBundle.message("dialog.ddd.prefixes"),
-            JBScrollPane(prefixesArea).apply { preferredSize = JBUI.size(520, 70) },
+            createPrefixesSelector(),
             MyMessageBundle.message("dialog.ddd.prefixes.tooltip"),
         )
 
@@ -342,6 +347,74 @@ class ContextMapGenerationDialog(
         tr++
 
         return top
+    }
+
+    private fun createPrefixesSelector(): JComponent {
+        val panel = JPanel(BorderLayout(JBUI.scale(8), 0))
+        panel.add(
+            JBScrollPane(prefixesArea).apply { preferredSize = JBUI.size(520, 70) },
+            BorderLayout.CENTER,
+        )
+
+        val addButton = JButton(MyMessageBundle.message("dialog.ddd.prefixes.add"))
+        addButton.toolTipText = MyMessageBundle.message("dialog.ddd.prefixes.add.tooltip")
+        addButton.addActionListener {
+            addSelectedPathPrefixes()
+        }
+        panel.add(addButton, BorderLayout.EAST)
+        return panel
+    }
+
+    private fun addSelectedPathPrefixes() {
+        val descriptor = FileChooserDescriptor(
+            true,
+            true,
+            false,
+            false,
+            false,
+            true,
+        )
+            .withTitle(MyMessageBundle.message("dialog.ddd.prefixes.chooser.title"))
+            .withDescription(MyMessageBundle.message("dialog.ddd.prefixes.chooser.description"))
+            .withRoots(selectionRoots)
+            .withShowFileSystemRoots(false)
+            .withFileFilter { file -> file.isDirectory || file.extension.equals("php", ignoreCase = true) }
+        descriptor.setForcedToUseIdeaFileChooser(true)
+
+        val selectedFiles = FileChooser.chooseFiles(
+            descriptor,
+            project,
+            fileToSelectForPrefixChooser(),
+        )
+        if (selectedFiles.isEmpty()) return
+
+        val prefixes = DddPathPrefixes.parseLines(prefixesArea.text).toMutableList()
+        val existing = prefixes.toMutableSet()
+        for (file in selectedFiles) {
+            val prefix = relativePrefix(file) ?: continue
+            if (existing.add(prefix)) {
+                prefixes.add(prefix)
+            }
+        }
+        prefixesArea.text = prefixes.joinToString("\n")
+    }
+
+    private fun fileToSelectForPrefixChooser(): VirtualFile? {
+        val firstPrefix = DddPathPrefixes.parseLines(prefixesArea.text).firstOrNull()
+        if (firstPrefix != null) {
+            for (root in selectionRoots) {
+                val file = root.findFileByRelativePath(firstPrefix.trim().trim('/'))
+                if (file != null) return file
+            }
+        }
+        return selectionRoots.firstOrNull()
+    }
+
+    private fun relativePrefix(file: VirtualFile): String? {
+        val root = selectionRoots.firstOrNull { root ->
+            root == file || VfsUtil.isAncestor(root, file, false)
+        } ?: return null
+        return VfsUtil.getRelativePath(file, root, '/')?.trim('/')?.takeIf { it.isNotEmpty() }
     }
 
     private fun createClassTable() {
