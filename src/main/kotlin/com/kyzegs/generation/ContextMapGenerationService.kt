@@ -16,7 +16,6 @@ import com.intellij.openapi.roots.ProjectRootManager
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.util.PlatformUtils
 import com.kyzegs.MyMessageBundle
 import com.kyzegs.core.BoundedContextGroupingStrategy
 import com.kyzegs.dialog.ContextMapGenerationDialog
@@ -33,10 +32,6 @@ import java.nio.file.Files
 class ContextMapGenerationService(private val project: Project) {
 
     fun generateFromRoots(roots: List<VirtualFile>) {
-        if (!PlatformUtils.isPhpStorm()) {
-            notify(MyMessageBundle.message("notification.phpstorm.only"), NotificationType.WARNING)
-            return
-        }
         if (roots.none { it.isDirectory }) return
 
         val settings = PhpContextMapperSettings.getInstance()

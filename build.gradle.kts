@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.kyzegs"
-version = "1.0.0-SNAPSHOT"
+version = "1.0.0"
 
 // Set the JVM language level used to build the project.
 kotlin {
@@ -30,6 +30,7 @@ dependencies {
         plugin("PlantUML integration:7.14.0-IJ2023.2")
     }
     implementation("org.contextmapper:context-mapper-dsl:6.12.0")
+    implementation("org.eclipse.xtext:org.eclipse.xtext.generator:2.32.0")
     testImplementation(kotlin("test"))
 }
 
@@ -47,6 +48,7 @@ intellijPlatform {
     pluginVerification {
         ides {
             create("PS", providers.gradleProperty("platformVersion"))
+            create("PS", "261.23567.72")
         }
     }
 }

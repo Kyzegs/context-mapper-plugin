@@ -6,7 +6,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.util.PlatformUtils
 import com.kyzegs.MyMessageBundle
 import com.kyzegs.generation.ContextMapGenerationService
 
@@ -24,7 +23,6 @@ class GenerateContextMapAction : AnAction() {
         val roots = collectDirectoryRoots(e)
         e.presentation.isEnabledAndVisible =
             project != null &&
-            PlatformUtils.isPhpStorm() &&
             roots != null &&
             !DumbService.isDumb(project)
     }
